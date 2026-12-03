@@ -147,7 +147,7 @@ class TinqeApi:
             raise TinqeApiError(
                 f"Tinqe API request failed (HTTP {err.status})"
             ) from err
-        except (ClientError, asyncio.TimeoutError, ValueError) as err:
+        except (ClientError, TimeoutError, ValueError) as err:
             raise TinqeApiError("Unable to communicate with Tinqe") from err
 
     async def async_get_energy(self) -> Any:
