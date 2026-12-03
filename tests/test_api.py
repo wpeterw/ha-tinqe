@@ -118,6 +118,23 @@ async def test_get_energy_uses_authenticated_endpoint(
     )
 
 
+async def test_get_electricity_prices_uses_public_price_endpoint(
+    api: tuple[TinqeApi, _FakeSession],
+) -> None:
+    """Day-ahead prices are fetched without an EAN or query parameters."""
+    client, session = api
+    client._access_token = "access"
+    payload = [{"datetime": "2026-12-03T00:00:00", "price": 2.5}]
+    session.responses.append(_FakeResponse(payload=payload))
+
+    assert await client.async_get_electricity_prices() == payload
+    assert session.requests[0][0:2] == (
+        "GET",
+        f"{API_BASE_URL}open/v1/electricity/prices",
+    )
+    assert session.requests[0][2]["params"] is None
+
+
 async def test_usage_requests_include_range_and_period(
     api: tuple[TinqeApi, _FakeSession],
 ) -> None:
