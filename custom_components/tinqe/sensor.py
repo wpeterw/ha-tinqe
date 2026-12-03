@@ -12,12 +12,10 @@ from homeassistant.components.sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfEnergy, UnitOfVolume
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
 from .coordinator import TinqeDataUpdateCoordinator
+from .entity import TinqeEntity
 
 
 def _number(value: Any) -> float | None:
@@ -27,17 +25,10 @@ def _number(value: Any) -> float | None:
     return None
 
 
-class TinqeUsageSensor(CoordinatorEntity[TinqeDataUpdateCoordinator], SensorEntity):
+class TinqeUsageSensor(TinqeEntity, SensorEntity):
     """Represent one latest-known-day usage value."""
 
-    _attr_has_entity_name = True
     _attr_state_class = SensorStateClass.TOTAL
-    _attr_device_info = DeviceInfo(
-        identifiers={(DOMAIN, "account")},
-        name="Tinqe",
-        manufacturer="Enviem",
-        model="Energy monitoring",
-    )
 
     def __init__(
         self,
@@ -128,7 +119,7 @@ async def async_setup_entry(
     async_add_entities,
 ) -> None:
     """Set up Tinqe usage sensors."""
-    coordinator: TinqeDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator: TinqeDataUpdateCoordinator = entry.runtime_data
     entities: list[TinqeUsageSensor] = []
 
     if coordinator.data.get("electricity_ean"):
