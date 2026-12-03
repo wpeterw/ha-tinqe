@@ -58,7 +58,7 @@ class TinqeUsageSensor(TinqeEntity, SensorEntity):
         return record if isinstance(record, dict) else None
 
     @property
-    def last_reset(self) -> datetime | None:
+    def last_reset(self) -> datetime | None:  # ty: ignore[incompatible-property-override]
         """Return midnight at the start of the reported usage day."""
         record = self._record
         raw_datetime = record.get("datetime") if record else None
@@ -75,14 +75,16 @@ class TinqeUsageSensor(TinqeEntity, SensorEntity):
         return measured_at.replace(hour=0, minute=0, second=0, microsecond=0)
 
     @property
-    def native_value(self) -> float | None:
+    def native_value(self) -> float | None:  # ty: ignore[incompatible-property-override]
         """Return the usage value."""
         if self._record is None:
             return None
         return _number(self._record.get(self._field))
 
     @property
-    def extra_state_attributes(self) -> dict[str, Any]:
+    def extra_state_attributes(  # ty: ignore[incompatible-property-override]
+        self,
+    ) -> dict[str, Any]:
         """Expose the measurement date and related API values."""
         record = self._record
         if record is None:

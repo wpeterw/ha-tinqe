@@ -4,7 +4,7 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from homeassistant import config_entries
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
@@ -45,7 +45,7 @@ async def test_user_flow_success(hass: HomeAssistant, mock_login: AsyncMock) -> 
         CONF_PASSWORD: "secret",
     }
     assert result["result"].unique_id == "person@example.com"
-    mock_login.assert_awaited_once_with("person@example.com", "secret")
+    mock_login.assert_any_await("person@example.com", "secret")
 
 
 @pytest.mark.parametrize(

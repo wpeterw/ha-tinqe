@@ -1,7 +1,6 @@
 """Tests for the Tinqe data coordinator."""
 from __future__ import annotations
 
-from unittest.mock import AsyncMock
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -16,8 +15,6 @@ from custom_components.tinqe.coordinator import TinqeDataUpdateCoordinator
 @pytest.fixture
 def api():
     """Return a mocked Tinqe API client."""
-    from unittest.mock import MagicMock
-
     client = MagicMock()
     client.async_get_energy = AsyncMock()
     client.async_get_electricity_last_known_day = AsyncMock()
@@ -47,17 +44,6 @@ async def test_coordinator_fetches_both_meters(
         "datetime": "2026-12-02T00:00:00",
         "usage": 0.8,
     }
-async def test_coordinator_fetches_both_meters(hass: HomeAssistant, api) -> None:
-    """The coordinator fetches electricity and gas independently."""
-    api.async_get_energy.return_value = {
-        "energy_available": True,
-        "super_contracts": [{
-            "electricity_contract": {"ean": "electricity-ean"},
-            "gas_contract": {"ean": "gas-ean"},
-        }],
-    }
-    api.async_get_electricity_last_known_day.return_value = {"usage_lv": 4.2}
-    api.async_get_gas_last_known_day.return_value = {"usage": 0.8}
 
     coordinator = TinqeDataUpdateCoordinator(hass, api)
     await coordinator.async_refresh()
@@ -67,7 +53,6 @@ async def test_coordinator_fetches_both_meters(hass: HomeAssistant, api) -> None
     api.async_get_electricity_last_known_day.assert_awaited_once_with(
         "electricity-ean"
     )
-    api.async_get_electricity_last_known_day.assert_awaited_once_with("electricity-ean")
     api.async_get_gas_last_known_day.assert_awaited_once_with("gas-ean")
 
 
@@ -94,14 +79,6 @@ async def test_coordinator_supports_single_meter(
                 "gas_contract": gas,
             }
         ]
-    hass: HomeAssistant, api, electricity, gas, expected_electricity, expected_gas
-) -> None:
-    """An account can have only one type of energy connection."""
-    api.async_get_energy.return_value = {
-        "super_contracts": [{
-            "electricity_contract": electricity,
-            "gas_contract": gas,
-        }],
     }
     if expected_electricity:
         api.async_get_electricity_last_known_day.return_value = {"usage_lv": 2.0}
@@ -126,10 +103,6 @@ async def test_coordinator_keeps_working_meter_when_other_fails(
                 "gas_contract": {"ean": "gas-ean"},
             }
         ]
-        "super_contracts": [{
-            "electricity_contract": {"ean": "electricity-ean"},
-            "gas_contract": {"ean": "gas-ean"},
-        }],
     }
     api.async_get_electricity_last_known_day.side_effect = TinqeApiError("offline")
     api.async_get_gas_last_known_day.return_value = {"usage": 1.0}
@@ -153,10 +126,6 @@ async def test_coordinator_fails_when_all_configured_meters_fail(
                 "gas_contract": None,
             }
         ]
-        "super_contracts": [{
-            "electricity_contract": {"ean": "electricity-ean"},
-            "gas_contract": None,
-        }],
     }
     api.async_get_electricity_last_known_day.side_effect = TinqeApiError("offline")
 
