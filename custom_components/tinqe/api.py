@@ -150,6 +150,10 @@ class TinqeApi:
         except (ClientError, asyncio.TimeoutError, ValueError) as err:
             raise TinqeApiError("Unable to communicate with Tinqe") from err
 
+    async def async_get_energy(self) -> Any:
+        """Return the authenticated user energy profile and its contracts."""
+        return await self.async_request("me/energy")
+
     async def async_get_electricity_prices(self) -> Any:
         """Return the electricity price records."""
         return await self.async_request("electricity/prices")
