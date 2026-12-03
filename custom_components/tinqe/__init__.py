@@ -10,9 +10,10 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import TinqeApi, TinqeApiError
-from .const import DOMAIN
+from .const import DOMAIN, PLATFORMS
+from .coordinator import TinqeDataUpdateCoordinator
 
-type TinqeConfigEntry = ConfigEntry[TinqeApi]
+type TinqeConfigEntry = ConfigEntry[TinqeDataUpdateCoordinator]
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
@@ -30,13 +31,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: TinqeConfigEntry) -> boo
     except TinqeApiError as err:
         raise ConfigEntryNotReady from err
 
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = api
-    # Sensor entities will be forwarded after the service API contracts
-    # and response schemas have been confirmed from the decompiled sources.
+    coordinator = TinqeDataUpdateCoordinator(hass, api)
+    try:
+        await coordinator.async_config_entry_first_refresh()
+    except Exception as err:
+        raise ConfigEntryNotReady from err
+
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: TinqeConfigEntry) -> bool:
     """Unload Tinqe from a config entry."""
-    hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
-    return True
+    if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+    return unload_ok
