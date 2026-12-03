@@ -6,6 +6,7 @@ from datetime import datetime
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.const import UnitOfEnergy, UnitOfVolume
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 
 from custom_components.tinqe.coordinator import TinqeDataUpdateCoordinator
 from custom_components.tinqe.sensor import TinqeUsageSensor
@@ -32,7 +33,7 @@ async def test_electricity_sensor_value_and_attributes(hass: HomeAssistant) -> N
     )
 
     assert sensor.native_value == 5.25
-    assert sensor.last_reset == datetime(2026, 12, 2, tzinfo=hass.config.time_zone)
+    assert sensor.last_reset == datetime(2026, 12, 2, tzinfo=dt_util.get_time_zone(hass.config.time_zone))
     assert sensor.extra_state_attributes["usage_tlv_kwh"] == 2.5
     assert sensor.extra_state_attributes["peak_offpeak"] == [
         {"is_peak": True, "usage_lv_kwh": 3.0, "usage_tlv_kwh": 1.0}
