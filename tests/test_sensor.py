@@ -1,7 +1,7 @@
-"""Tests for Tinqe usage sensors."""
+"""Tests for Tinqe usage and electricity price sensors."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import MagicMock
 
 from homeassistant.components.sensor import SensorDeviceClass
@@ -11,7 +11,10 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.tinqe.api import TinqeApi
 from custom_components.tinqe.coordinator import TinqeDataUpdateCoordinator
-from custom_components.tinqe.sensor import TinqeUsageSensor
+from custom_components.tinqe.sensor import (
+    TinqeElectricityPriceSensor,
+    TinqeUsageSensor,
+)
 
 
 async def test_electricity_sensor_value_and_attributes(hass: HomeAssistant) -> None:
@@ -83,3 +86,50 @@ async def test_sensor_returns_none_for_invalid_values(hass: HomeAssistant) -> No
     )
 
     assert sensor.native_value is None
+
+
+async def test_electricity_price_sensor_converts_and_exposes_curve(
+    hass: HomeAssistant,
+) -> None:
+    """Prices are divided by ten and exposed in EUR/kWh."""
+    now = dt_util.now().replace(minute=0, second=0, microsecond=0)
+    coordinator = TinqeDataUpdateCoordinator(hass, MagicMock(spec=TinqeApi))
+    coordinator.data = {
+        "electricity_prices": [
+            {"datetime": (now - timedelta(hours=1)).isoformat(), "price": 2.5},
+            {"datetime": (now + timedelta(hours=1)).isoformat(), "price": 3.0},
+        ]
+    }
+    sensor = TinqeElectricityPriceSensor(coordinator)
+    sensor.hass = hass
+
+    assert sensor.native_value == 0.25
+    assert sensor.native_unit_of_measurement == "€/kWh"
+    assert sensor.extra_state_attributes["prices"] == [
+        {
+            "datetime": (now - timedelta(hours=1)).isoformat(),
+            "price_eur_per_kwh": 0.25,
+        },
+        {
+            "datetime": (now + timedelta(hours=1)).isoformat(),
+            "price_eur_per_kwh": 0.3,
+        },
+    ]
+
+
+async def test_electricity_price_sensor_handles_invalid_records(
+    hass: HomeAssistant,
+) -> None:
+    """Invalid price records are ignored."""
+    coordinator = TinqeDataUpdateCoordinator(hass, MagicMock(spec=TinqeApi))
+    coordinator.data = {
+        "electricity_prices": [
+            {"datetime": "not-a-date", "price": 2.5},
+            {"datetime": "2026-12-03T00:00:00", "price": "invalid"},
+        ]
+    }
+    sensor = TinqeElectricityPriceSensor(coordinator)
+    sensor.hass = hass
+
+    assert sensor.native_value is None
+    assert sensor.extra_state_attributes == {}
