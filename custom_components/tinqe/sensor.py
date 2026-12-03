@@ -1,4 +1,4 @@
-"""Sensors for Tinqe electricity and gas usage."""
+"""Sensors for Tinqe electricity and gas usage and electricity prices."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -116,14 +116,85 @@ class TinqeUsageSensor(TinqeEntity, SensorEntity):
         return attributes
 
 
+class TinqeElectricityPriceSensor(TinqeEntity, SensorEntity):
+    """Expose the current day-ahead electricity price in EUR per kWh."""
+
+    _attr_native_unit_of_measurement = "€/kWh"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 5
+
+    def __init__(self, coordinator: TinqeDataUpdateCoordinator) -> None:
+        """Initialize the price sensor."""
+        super().__init__(coordinator)
+        self._attr_name = "Electricity price"
+        self._attr_unique_id = f"{DOMAIN}_electricity_price"
+
+    @property
+    def _prices(self) -> list[dict[str, Any]]:
+        """Return valid price records from the API."""
+        prices = self.coordinator.data.get("electricity_prices")
+        return [item for item in prices if isinstance(item, dict)] if isinstance(
+            prices, list
+        ) else []
+
+    def _parsed_prices(self) -> list[tuple[datetime, float]]:
+        """Parse timestamps and convert API prices to EUR/kWh.
+
+        The Android app divides the API's price field by ten before displaying
+        it as EUR/kWh.
+        """
+        parsed: list[tuple[datetime, float]] = []
+        for item in self._prices:
+            timestamp = item.get("datetime")
+            price = _number(item.get("price"))
+            if not isinstance(timestamp, str) or price is None:
+                continue
+            try:
+                measured_at = datetime.fromisoformat(timestamp)
+            except ValueError:
+                continue
+            if measured_at.tzinfo is None:
+                measured_at = measured_at.replace(
+                    tzinfo=dt_util.get_time_zone(self.hass.config.time_zone)
+                )
+            parsed.append((measured_at, price / 10))
+        return sorted(parsed, key=lambda item: item[0])
+
+    @property
+    def native_value(self) -> float | None:  # ty: ignore[incompatible-property-override]
+        """Return the latest price whose timestamp is not in the future."""
+        now = dt_util.now()
+        current = [price for timestamp, price in self._parsed_prices() if timestamp <= now]
+        return current[-1] if current else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose the available day-ahead price curve."""
+        prices = self._parsed_prices()
+        if not prices:
+            return {}
+        now = dt_util.now()
+        current = next(
+            (timestamp.isoformat() for timestamp, _ in reversed(prices) if timestamp <= now),
+            None,
+        )
+        return {
+            "current_period": current,
+            "prices": [
+                {"datetime": timestamp.isoformat(), "price_eur_per_kwh": price}
+                for timestamp, price in prices
+            ],
+        }
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
     async_add_entities,
 ) -> None:
-    """Set up Tinqe usage sensors."""
+    """Set up Tinqe sensors."""
     coordinator: TinqeDataUpdateCoordinator = entry.runtime_data
-    entities: list[TinqeUsageSensor] = []
+    entities: list[SensorEntity] = []
 
     if coordinator.data.get("electricity_ean"):
         entities.extend(
@@ -161,5 +232,8 @@ async def async_setup_entry(
                 contract_type="gas",
             )
         )
+
+    if coordinator.data.get("electricity_prices") is not None:
+        entities.append(TinqeElectricityPriceSensor(coordinator))
 
     async_add_entities(entities)
