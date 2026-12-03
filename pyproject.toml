@@ -23,5 +23,8 @@ addopts = "--strict-markers --strict-config"
 target-version = "py313"
 line-length = 88
 
+[tool.ruff.lint]
+ignore = ["I001"]
+
 [tool.ty.environment]
 python-version = "3.13"
