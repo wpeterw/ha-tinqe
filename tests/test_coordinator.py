@@ -17,15 +17,16 @@ def api():
     """Return a mocked Tinqe API client."""
     client = MagicMock()
     client.async_get_energy = AsyncMock()
+    client.async_get_electricity_prices = AsyncMock(return_value=[])
     client.async_get_electricity_last_known_day = AsyncMock()
     client.async_get_gas_last_known_day = AsyncMock()
     return client
 
 
-async def test_coordinator_fetches_both_meters(
+async def test_coordinator_fetches_both_meters_and_prices(
     hass: HomeAssistant, api
 ) -> None:
-    """The coordinator fetches electricity and gas independently."""
+    """The coordinator fetches usage and day-ahead prices independently."""
     api.async_get_energy.return_value = {
         "energy_available": True,
         "super_contracts": [
@@ -35,6 +36,9 @@ async def test_coordinator_fetches_both_meters(
             }
         ],
     }
+    api.async_get_electricity_prices.return_value = [
+        {"datetime": "2026-12-03T00:00:00", "price": 2.5}
+    ]
     api.async_get_electricity_last_known_day.return_value = {
         "datetime": "2026-12-02T00:00:00",
         "usage_lv": 4.2,
@@ -50,6 +54,8 @@ async def test_coordinator_fetches_both_meters(
 
     assert coordinator.data["electricity"]["usage_lv"] == 4.2
     assert coordinator.data["gas"]["usage"] == 0.8
+    assert coordinator.data["electricity_prices"][0]["price"] == 2.5
+    api.async_get_electricity_prices.assert_awaited_once_with()
     api.async_get_electricity_last_known_day.assert_awaited_once_with(
         "electricity-ean"
     )
@@ -115,10 +121,31 @@ async def test_coordinator_keeps_working_meter_when_other_fails(
     assert coordinator.data["electricity_error"] == "offline"
 
 
-async def test_coordinator_fails_when_all_configured_meters_fail(
+async def test_coordinator_keeps_prices_when_usage_is_unavailable(
     hass: HomeAssistant, api
 ) -> None:
-    """The coordinator reports a failed update if no meter can be read."""
+    """Available prices are retained when configured usage meters fail."""
+    api.async_get_energy.return_value = {
+        "super_contracts": [
+            {"electricity_contract": {"ean": "electricity-ean"}}
+        ]
+    }
+    api.async_get_electricity_prices.return_value = [
+        {"datetime": "2026-12-03T00:00:00", "price": 2.5}
+    ]
+    api.async_get_electricity_last_known_day.side_effect = TinqeApiError("offline")
+
+    coordinator = TinqeDataUpdateCoordinator(hass, api)
+    await coordinator.async_refresh()
+
+    assert coordinator.data["electricity_prices"] is not None
+    assert coordinator.data["electricity"] is None
+
+
+async def test_coordinator_fails_when_all_configured_data_fails(
+    hass: HomeAssistant, api
+) -> None:
+    """The coordinator reports failure if every configured data source fails."""
     api.async_get_energy.return_value = {
         "super_contracts": [
             {
@@ -127,7 +154,8 @@ async def test_coordinator_fails_when_all_configured_meters_fail(
             }
         ]
     }
-    api.async_get_electricity_last_known_day.side_effect = TinqeApiError("offline")
+    api.async_get_electricity_prices.side_effect = TinqeApiError("prices offline")
+    api.async_get_electricity_last_known_day.side_effect = TinqeApiError("usage offline")
 
     coordinator = TinqeDataUpdateCoordinator(hass, api)
     with pytest.raises(UpdateFailed):
