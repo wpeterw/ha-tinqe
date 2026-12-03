@@ -6,7 +6,6 @@ from aiohttp import ClientSession
 
 from homeassistant import config_entries
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
-from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import TinqeApi, TinqeApiError, TinqeAuthError
