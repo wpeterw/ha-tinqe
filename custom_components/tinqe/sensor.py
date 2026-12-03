@@ -168,7 +168,9 @@ class TinqeElectricityPriceSensor(TinqeEntity, SensorEntity):
         return current[-1] if current else None
 
     @property
-    def extra_state_attributes(self) -> dict[str, Any]:
+    def extra_state_attributes(  # ty: ignore[incompatible-property-override]
+        self,
+    ) -> dict[str, Any]:
         """Expose the available day-ahead price curve."""
         prices = self._parsed_prices()
         if not prices:
