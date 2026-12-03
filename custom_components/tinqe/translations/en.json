@@ -1,0 +1,21 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Tinqe",
+        "description": "Sign in with your Tinqe account.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The username or password was rejected.",
+      "cannot_connect": "Unable to connect to Tinqe."
+    },
+    "abort": {
+      "already_configured": "This Tinqe account is already configured."
+    }
+  }
+}
