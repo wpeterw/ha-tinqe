@@ -70,7 +70,7 @@ class TinqeApi:
                 payload: dict[str, Any] = await response.json()
         except TinqeAuthError:
             raise
-        except (ClientError, asyncio.TimeoutError, ValueError) as err:
+        except (ClientError, TimeoutError, ValueError) as err:
             raise TinqeApiError("Unable to communicate with Tinqe") from err
 
         access_token = payload.get("access_token")
