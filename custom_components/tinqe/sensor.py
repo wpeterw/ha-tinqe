@@ -14,6 +14,7 @@ from homeassistant.const import UnitOfEnergy, UnitOfVolume
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from .const import DOMAIN
 from .coordinator import TinqeDataUpdateCoordinator
 from .entity import TinqeEntity
 
