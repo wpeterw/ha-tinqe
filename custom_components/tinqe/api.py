@@ -154,10 +154,6 @@ class TinqeApi:
         """Return the authenticated user energy profile and its contracts."""
         return await self.async_request("me/energy")
 
-    async def async_get_electricity_prices(self) -> Any:
-        """Return the electricity price records."""
-        return await self.async_request("electricity/prices")
-
     async def async_get_electricity_usage(
         self, ean: str, start: datetime, end: datetime, period: str
     ) -> Any:
