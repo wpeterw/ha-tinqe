@@ -26,7 +26,7 @@ def _ean(contract: Any) -> str | None:
 
 
 class TinqeDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
-    """Fetch the latest known electricity and gas usage."""
+    """Fetch usage data and day-ahead electricity prices."""
 
     def __init__(self, hass: HomeAssistant, api: TinqeApi) -> None:
         """Initialize the coordinator."""
@@ -39,7 +39,7 @@ class TinqeDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
 
     async def _async_update_data(self) -> dict[str, Any]:
-        """Fetch contracts and the latest known usage records."""
+        """Fetch contracts, latest usage records, and electricity prices."""
         try:
             energy = await self.api.async_get_energy()
         except TinqeApiError as err:
@@ -62,9 +62,22 @@ class TinqeDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "gas_ean": gas_ean,
             "electricity": None,
             "gas": None,
+            "electricity_prices": None,
             "electricity_error": None,
             "gas_error": None,
+            "electricity_prices_error": None,
         }
+
+        try:
+            prices = await self.api.async_get_electricity_prices()
+            if isinstance(prices, list):
+                result["electricity_prices"] = prices
+            else:
+                _LOGGER.warning("Tinqe returned an invalid electricity price payload")
+                result["electricity_prices_error"] = "Invalid price response"
+        except TinqeApiError as err:
+            _LOGGER.warning("Unable to retrieve Tinqe electricity prices: %s", err)
+            result["electricity_prices_error"] = str(err)
 
         if electricity_ean:
             try:
@@ -92,7 +105,7 @@ class TinqeDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 ("gas", gas_ean),
             )
             if ean
-        ):
-            raise UpdateFailed("Unable to retrieve Tinqe electricity or gas usage")
+        ) and result["electricity_prices"] is None:
+            raise UpdateFailed("Unable to retrieve Tinqe electricity or gas data")
 
         return result
