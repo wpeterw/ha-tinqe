@@ -1,19 +1,19 @@
 # Tinqe for Home Assistant
 
-A custom Home Assistant integration for Tinqe electricity and gas data.
+A custom Home Assistant integration for Tinqe electricity and gas consumption.
 
-> Early development: authentication details and the gas API are still being verified against the Tinqe Android application. Do not rely on this integration for billing or financial decisions yet.
+> Early development: the API contract and authentication still need validation against a real Tinqe account. Do not rely on this integration for billing or financial decisions yet.
 
 ## Scope
 
-- Electricity prices
-- Electricity consumption
-- Gas consumption
-- No fuel-price functionality
+- Electricity consumption and feed-in (kWh)
+- Peak and off-peak electricity breakdown
+- Gas consumption (m³)
+- No electricity-price or fuel-price functionality
 
 ## Installation
 
-HACS support and configuration instructions will be added once the API client and setup flow are implemented.
+HACS support and configuration instructions will be added as the integration is implemented.
 
 ## Development
 
