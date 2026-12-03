@@ -7,10 +7,11 @@ credentials. User passwords and tokens must never be logged.
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 from typing import Any
 from uuid import uuid4
 
-from aiohttp import ClientError, ClientSession
+from aiohttp import ClientError, ClientResponseError, ClientSession
 
 from .const import API_BASE_URL, CLIENT_ID, CLIENT_SECRET, USER_AGENT
 
@@ -62,7 +63,9 @@ class TinqeApi:
                 headers=self._headers(),
             ) as response:
                 if response.status in (400, 401):
-                    raise TinqeAuthError("Tinqe rejected the supplied credentials or token")
+                    raise TinqeAuthError(
+                        "Tinqe rejected the supplied credentials or token"
+                    )
                 response.raise_for_status()
                 payload: dict[str, Any] = await response.json()
         except TinqeAuthError:
@@ -75,7 +78,6 @@ class TinqeApi:
         if not isinstance(access_token, str) or not isinstance(refresh_token, str):
             raise TinqeApiError("Tinqe returned an invalid token response")
 
-        # Tinqe rotates both tokens on refresh; always replace the pair together.
         self._access_token = access_token
         self._refresh_token = refresh_token
 
@@ -105,32 +107,87 @@ class TinqeApi:
                 }
             )
 
-    async def async_request(self, path: str, **kwargs: Any) -> Any:
-        """Perform an authenticated request.
-
-        Endpoint paths and response schemas are intentionally not guessed here;
-        service methods will be added after the Android Retrofit declarations
-        have been inspected.
-        """
+    async def async_request(
+        self,
+        path: str,
+        *,
+        method: str = "GET",
+        params: dict[str, str] | None = None,
+    ) -> Any:
+        """Perform an authenticated request and refresh once after HTTP 401."""
         if not self._access_token:
             raise TinqeAuthError("The Tinqe client is not authenticated")
 
-        url = f"{API_BASE_URL}{path.lstrip('/')}"
-        async with self._session.request(
-            kwargs.pop("method", "GET"),
-            url,
-            headers={**self._headers(authenticated=True), **kwargs.pop("headers", {})},
-            **kwargs,
-        ) as response:
-            if response.status == 401:
-                await self.async_refresh_token()
-                async with self._session.request(
-                    "GET",
-                    url,
-                    headers=self._headers(authenticated=True),
-                    **kwargs,
-                ) as retry_response:
-                    retry_response.raise_for_status()
-                    return await retry_response.json()
-            response.raise_for_status()
-            return await response.json()
+        url = f"{API_BASE_URL}open/v1/{path.lstrip('/')}"
+        request_headers = self._headers(authenticated=True)
+
+        try:
+            async with self._session.request(
+                method, url, headers=request_headers, params=params
+            ) as response:
+                if response.status == 401:
+                    await self.async_refresh_token()
+                    async with self._session.request(
+                        method,
+                        url,
+                        headers=self._headers(authenticated=True),
+                        params=params,
+                    ) as retry_response:
+                        retry_response.raise_for_status()
+                        return await retry_response.json()
+                response.raise_for_status()
+                return await response.json()
+        except TinqeAuthError:
+            raise
+        except ClientResponseError as err:
+            if err.status in (400, 401, 403):
+                raise TinqeAuthError(
+                    f"Tinqe rejected the request (HTTP {err.status})"
+                ) from err
+            raise TinqeApiError(
+                f"Tinqe API request failed (HTTP {err.status})"
+            ) from err
+        except (ClientError, asyncio.TimeoutError, ValueError) as err:
+            raise TinqeApiError("Unable to communicate with Tinqe") from err
+
+    async def async_get_electricity_prices(self) -> Any:
+        """Return the electricity price records."""
+        return await self.async_request("electricity/prices")
+
+    async def async_get_electricity_usage(
+        self, ean: str, start: datetime, end: datetime, period: str
+    ) -> Any:
+        """Return electricity usage for an EAN and period."""
+        return await self.async_request(
+            f"connections/{ean}/electricity/usage",
+            params={
+                "datetime_from": start.isoformat(),
+                "datetime_to": end.isoformat(),
+                "by": period,
+            },
+        )
+
+    async def async_get_electricity_last_known_day(self, ean: str) -> Any:
+        """Return the last known electricity usage day."""
+        return await self.async_request(
+            f"connections/{ean}/electricity/usage/last_known_day"
+        )
+
+    async def async_get_gas_usage(
+        self, ean: str, start: datetime, end: datetime, period: str
+    ) -> Any:
+        """Return gas usage for an EAN and period."""
+        return await self.async_request(
+            f"connections/{ean}/gas/usage",
+            params={
+                "datetime_from": start.isoformat(),
+                "datetime_to": end.isoformat(),
+                "by": period,
+            },
+        )
+
+    async def async_get_gas_last_known_day(self, ean: str) -> Any:
+        """Return the last known gas usage day."""
+        return await self.async_request(
+            f"connections/{ean}/gas/usage/last_known_day"
+        )
