@@ -84,11 +84,14 @@ class TinqeDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 _LOGGER.warning("Unable to retrieve Tinqe gas usage: %s", err)
                 result["gas_error"] = str(err)
 
-        if (
-            electricity_ean
-            and gas_ean
-            and result["electricity"] is None
-            and result["gas"] is None
+        configured_eans = [ean for ean in (electricity_ean, gas_ean) if ean]
+        if configured_eans and all(
+            result[key] is None
+            for key, ean in (
+                ("electricity", electricity_ean),
+                ("gas", gas_ean),
+            )
+            if ean
         ):
             raise UpdateFailed("Unable to retrieve Tinqe electricity or gas usage")
 
