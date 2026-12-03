@@ -1,6 +1,7 @@
 """Sensors for Tinqe electricity and gas usage."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -13,6 +14,7 @@ from homeassistant.const import UnitOfEnergy, UnitOfVolume
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import TinqeDataUpdateCoordinator
@@ -62,6 +64,23 @@ class TinqeUsageSensor(CoordinatorEntity[TinqeDataUpdateCoordinator], SensorEnti
         """Return the latest usage record."""
         record = self.coordinator.data.get(self._contract_type)
         return record if isinstance(record, dict) else None
+
+    @property
+    def last_reset(self) -> datetime | None:
+        """Return midnight at the start of the reported usage day."""
+        record = self._record
+        raw_datetime = record.get("datetime") if record else None
+        if not isinstance(raw_datetime, str):
+            return None
+        try:
+            measured_at = datetime.fromisoformat(raw_datetime)
+        except ValueError:
+            return None
+        if measured_at.tzinfo is None:
+            measured_at = measured_at.replace(
+                tzinfo=dt_util.get_time_zone(self.hass.config.time_zone)
+            )
+        return measured_at.replace(hour=0, minute=0, second=0, microsecond=0)
 
     @property
     def native_value(self) -> float | None:
