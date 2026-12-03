@@ -1,5 +1,8 @@
 # Tinqe for Home Assistant
 
+[![Tests](https://github.com/wpeterw/ha-tinqe/actions/workflows/tests.yaml/badge.svg?branch=main)](https://github.com/wpeterw/ha-tinqe/actions/workflows/tests.yaml)
+[![HACS validation](https://github.com/wpeterw/ha-tinqe/actions/workflows/validate.yaml/badge.svg?branch=main)](https://github.com/wpeterw/ha-tinqe/actions/workflows/validate.yaml)
+
 A custom Home Assistant integration for monitoring electricity and gas consumption and day-ahead electricity prices from Tinqe (Enviem).
 
 > **Development status:** this integration is under active development. Authentication and API responses still need validation against a live Tinqe account. Do not use its readings for billing or financial decisions.
