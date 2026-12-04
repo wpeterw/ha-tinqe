@@ -4,8 +4,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Self, cast
 
-from aiohttp import ClientSession
 import pytest
+from aiohttp import ClientSession
 
 from custom_components.tinqe.api import TinqeApi, TinqeAuthError
 from custom_components.tinqe.const import API_BASE_URL

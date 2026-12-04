@@ -38,4 +38,4 @@ jobs:
         run: |
           test -n "$TINQE_USERNAME" || { echo "TINQE_USERNAME secret is not configured"; exit 1; }
           test -n "$TINQE_PASSWORD" || { echo "TINQE_PASSWORD secret is not configured"; exit 1; }
-          uv run python -m pytest -p no:homeassistant -p no:socket tests/test_live_api.py -q
+          uv run pytest tests/test_live_api.py -q

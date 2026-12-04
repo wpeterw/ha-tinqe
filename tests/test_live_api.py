@@ -3,18 +3,23 @@
 from __future__ import annotations
 
 import os
-from aiohttp import ClientSession
+
 import pytest
+from aiohttp import ClientSession
 from dotenv import load_dotenv
+from pytest_socket import socket_allow_hosts
 
 from custom_components.tinqe.api import TinqeApi
 
 
 @pytest.mark.asyncio
-@pytest.mark.enable_socket
-async def test_live_tinqe_account() -> None:
+async def test_live_tinqe_account(socket_enabled) -> None:
     """Authenticate against the live Tinqe service."""
     load_dotenv()
+    socket_allow_hosts(
+        ["127.0.0.1", "localhost", "::1", "0.0.0.0/0", "::/0"],
+        allow_unix_socket=True,
+    )
 
     if os.environ.get("TINQE_RUN_LIVE_API") != "1":
         pytest.skip("Live Tinqe test is not enabled")
