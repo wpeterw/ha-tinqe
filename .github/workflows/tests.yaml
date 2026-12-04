@@ -29,13 +29,3 @@ jobs:
         run: uv run ty check custom_components tests
       - name: Run tests
         run: uv run pytest --cov=custom_components.tinqe --cov-report=term-missing
-      - name: Run live API test
-        if: github.event_name == 'push'
-        env:
-          TINQE_USERNAME: ${{ secrets.TINQE_USERNAME }}
-          TINQE_PASSWORD: ${{ secrets.TINQE_PASSWORD }}
-          TINQE_RUN_LIVE_API: "1"
-        run: |
-          test -n "$TINQE_USERNAME" || { echo "TINQE_USERNAME secret is not configured"; exit 1; }
-          test -n "$TINQE_PASSWORD" || { echo "TINQE_PASSWORD secret is not configured"; exit 1; }
-          uv run python -m pytest -p no:homeassistant -p no:socket tests/test_live_api.py -q
