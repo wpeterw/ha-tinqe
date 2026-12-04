@@ -6,10 +6,10 @@ from aiohttp import ClientSession
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import TinqeApi, TinqeApiError
+from .api import TinqeApi, TinqeApiError, TinqeAuthError
 from .const import PLATFORMS
 from .coordinator import TinqeDataUpdateCoordinator
 
@@ -22,6 +22,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: TinqeConfigEntry) -> boo
     api = TinqeApi(session)
     try:
         await api.async_login(entry.data[CONF_USERNAME], entry.data[CONF_PASSWORD])
+    except TinqeAuthError as err:
+        raise ConfigEntryAuthFailed("Invalid Tinqe credentials") from err
     except TinqeApiError as err:
         raise ConfigEntryNotReady("Unable to authenticate with Tinqe") from err
 

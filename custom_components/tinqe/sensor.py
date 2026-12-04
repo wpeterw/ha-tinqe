@@ -1,6 +1,8 @@
 """Sensors for Tinqe electricity and gas usage and electricity prices."""
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -26,6 +28,81 @@ def _number(value: Any) -> float | None:
     return None
 
 
+@dataclass(frozen=True)
+class UsageSensorDescription:
+    """Describe a usage sensor and its contract-specific attributes."""
+
+    key: str
+    name: str
+    device_class: SensorDeviceClass
+    native_unit: str
+    field: str
+    contract_type: str
+    contract_data_key: str
+    extra_attributes: Callable[[dict[str, Any]], dict[str, Any]]
+
+
+def _electricity_attributes(record: dict[str, Any]) -> dict[str, Any]:
+    """Return electricity-specific usage attributes."""
+    attributes: dict[str, Any] = {
+        "usage_lv_kwh": record.get("usage_lv"),
+        "usage_tlv_kwh": record.get("usage_tlv"),
+        "costs_lv": record.get("costs_lv"),
+        "costs_tlv": record.get("costs_tlv"),
+    }
+    children = record.get("children")
+    if isinstance(children, list):
+        attributes["peak_offpeak"] = [
+            {
+                "is_peak": child.get("is_peak"),
+                "usage_lv_kwh": child.get("usage_lv"),
+                "usage_tlv_kwh": child.get("usage_tlv"),
+            }
+            for child in children
+            if isinstance(child, dict)
+        ]
+    return attributes
+
+
+def _gas_attributes(record: dict[str, Any]) -> dict[str, Any]:
+    """Return gas-specific usage attributes."""
+    return {"costs": record.get("costs")}
+
+
+USAGE_SENSOR_DESCRIPTIONS = (
+    UsageSensorDescription(
+        key="electricity_consumption",
+        name="Electricity consumption",
+        device_class=SensorDeviceClass.ENERGY,
+        native_unit=UnitOfEnergy.KILO_WATT_HOUR,
+        field="usage_lv",
+        contract_type="electricity",
+        contract_data_key="electricity_ean",
+        extra_attributes=_electricity_attributes,
+    ),
+    UsageSensorDescription(
+        key="electricity_return",
+        name="Electricity feed-in",
+        device_class=SensorDeviceClass.ENERGY,
+        native_unit=UnitOfEnergy.KILO_WATT_HOUR,
+        field="usage_tlv",
+        contract_type="electricity",
+        contract_data_key="electricity_ean",
+        extra_attributes=_electricity_attributes,
+    ),
+    UsageSensorDescription(
+        key="gas_consumption",
+        name="Gas consumption",
+        device_class=SensorDeviceClass.GAS,
+        native_unit=UnitOfVolume.CUBIC_METERS,
+        field="usage",
+        contract_type="gas",
+        contract_data_key="gas_ean",
+        extra_attributes=_gas_attributes,
+    ),
+)
+
+
 class TinqeUsageSensor(TinqeEntity, SensorEntity):
     """Represent one latest-known-day usage value."""
 
@@ -34,27 +111,20 @@ class TinqeUsageSensor(TinqeEntity, SensorEntity):
     def __init__(
         self,
         coordinator: TinqeDataUpdateCoordinator,
-        *,
-        key: str,
-        name: str,
-        device_class: SensorDeviceClass,
-        native_unit: str,
-        field: str,
-        contract_type: str,
+        description: UsageSensorDescription,
     ) -> None:
         """Initialize the usage sensor."""
         super().__init__(coordinator)
-        self._field = field
-        self._contract_type = contract_type
-        self._attr_name = name
-        self._attr_unique_id = f"{DOMAIN}_{key}"
-        self._attr_device_class = device_class
-        self._attr_native_unit_of_measurement = native_unit
+        self._description = description
+        self._attr_name = description.name
+        self._attr_unique_id = f"{DOMAIN}_{description.key}"
+        self._attr_device_class = description.device_class
+        self._attr_native_unit_of_measurement = description.native_unit
 
     @property
     def _record(self) -> dict[str, Any] | None:
         """Return the latest usage record."""
-        record = self.coordinator.data.get(self._contract_type)
+        record = self.coordinator.data.get(self._description.contract_type)
         return record if isinstance(record, dict) else None
 
     @property
@@ -79,7 +149,7 @@ class TinqeUsageSensor(TinqeEntity, SensorEntity):
         """Return the usage value."""
         if self._record is None:
             return None
-        return _number(self._record.get(self._field))
+        return _number(self._record.get(self._description.field))
 
     @property
     def extra_state_attributes(  # ty: ignore[incompatible-property-override]
@@ -93,26 +163,7 @@ class TinqeUsageSensor(TinqeEntity, SensorEntity):
         attributes: dict[str, Any] = {}
         if record.get("datetime") is not None:
             attributes["datetime"] = record["datetime"]
-
-        if self._contract_type == "electricity":
-            attributes["usage_lv_kwh"] = record.get("usage_lv")
-            attributes["usage_tlv_kwh"] = record.get("usage_tlv")
-            attributes["costs_lv"] = record.get("costs_lv")
-            attributes["costs_tlv"] = record.get("costs_tlv")
-            children = record.get("children")
-            if isinstance(children, list):
-                attributes["peak_offpeak"] = [
-                    {
-                        "is_peak": child.get("is_peak"),
-                        "usage_lv_kwh": child.get("usage_lv"),
-                        "usage_tlv_kwh": child.get("usage_tlv"),
-                    }
-                    for child in children
-                    if isinstance(child, dict)
-                ]
-        else:
-            attributes["costs"] = record.get("costs")
-
+        attributes.update(self._description.extra_attributes(record))
         return attributes
 
 
@@ -198,42 +249,11 @@ async def async_setup_entry(
     coordinator: TinqeDataUpdateCoordinator = entry.runtime_data
     entities: list[SensorEntity] = []
 
-    if coordinator.data.get("electricity_ean"):
-        entities.extend(
-            [
-                TinqeUsageSensor(
-                    coordinator,
-                    key="electricity_consumption",
-                    name="Electricity consumption",
-                    device_class=SensorDeviceClass.ENERGY,
-                    native_unit=UnitOfEnergy.KILO_WATT_HOUR,
-                    field="usage_lv",
-                    contract_type="electricity",
-                ),
-                TinqeUsageSensor(
-                    coordinator,
-                    key="electricity_return",
-                    name="Electricity feed-in",
-                    device_class=SensorDeviceClass.ENERGY,
-                    native_unit=UnitOfEnergy.KILO_WATT_HOUR,
-                    field="usage_tlv",
-                    contract_type="electricity",
-                ),
-            ]
-        )
-
-    if coordinator.data.get("gas_ean"):
-        entities.append(
-            TinqeUsageSensor(
-                coordinator,
-                key="gas_consumption",
-                name="Gas consumption",
-                device_class=SensorDeviceClass.GAS,
-                native_unit=UnitOfVolume.CUBIC_METERS,
-                field="usage",
-                contract_type="gas",
-            )
-        )
+    entities.extend(
+        TinqeUsageSensor(coordinator, description)
+        for description in USAGE_SENSOR_DESCRIPTIONS
+        if coordinator.data.get(description.contract_data_key)
+    )
 
     if coordinator.data.get("electricity_prices") is not None:
         entities.append(TinqeElectricityPriceSensor(coordinator))

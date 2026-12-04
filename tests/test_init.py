@@ -9,7 +9,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 
-from custom_components.tinqe.api import TinqeApiError
+from custom_components.tinqe.api import TinqeApiError, TinqeAuthError
 from custom_components.tinqe.const import DOMAIN
 
 
@@ -65,3 +65,21 @@ async def test_setup_retries_when_api_is_unavailable(hass: HomeAssistant) -> Non
         await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_setup_requires_reauthentication_for_invalid_credentials(
+    hass: HomeAssistant,
+) -> None:
+    """Invalid credentials do not schedule transient setup retries."""
+    entry = _config_entry()
+    entry.add_to_hass(hass)
+
+    with patch(
+        "custom_components.tinqe.TinqeApi.async_login",
+        new_callable=AsyncMock,
+        side_effect=TinqeAuthError("invalid credentials"),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR

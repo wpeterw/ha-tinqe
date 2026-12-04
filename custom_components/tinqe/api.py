@@ -162,27 +162,37 @@ class TinqeApi:
         self, ean: str, start: datetime, end: datetime, period: str
     ) -> Any:
         """Return electricity usage for an EAN and period."""
-        return await self.async_request(
-            f"connections/{ean}/electricity/usage",
-            params={
-                "datetime_from": start.isoformat(),
-                "datetime_to": end.isoformat(),
-                "by": period,
-            },
+        return await self._async_get_usage(
+            ean, "electricity", start, end, period
         )
 
     async def async_get_electricity_last_known_day(self, ean: str) -> Any:
         """Return the last known electricity usage day."""
-        return await self.async_request(
-            f"connections/{ean}/electricity/usage/last_known_day"
-        )
+        return await self._async_get_last_known_day(ean, "electricity")
 
     async def async_get_gas_usage(
         self, ean: str, start: datetime, end: datetime, period: str
     ) -> Any:
         """Return gas usage for an EAN and period."""
+        return await self._async_get_usage(
+            ean, "gas", start, end, period
+        )
+
+    async def async_get_gas_last_known_day(self, ean: str) -> Any:
+        """Return the last known gas usage day."""
+        return await self._async_get_last_known_day(ean, "gas")
+
+    async def _async_get_usage(
+        self,
+        ean: str,
+        contract_type: str,
+        start: datetime,
+        end: datetime,
+        period: str,
+    ) -> Any:
+        """Return usage for an EAN and contract type over a period."""
         return await self.async_request(
-            f"connections/{ean}/gas/usage",
+            f"connections/{ean}/{contract_type}/usage",
             params={
                 "datetime_from": start.isoformat(),
                 "datetime_to": end.isoformat(),
@@ -190,8 +200,8 @@ class TinqeApi:
             },
         )
 
-    async def async_get_gas_last_known_day(self, ean: str) -> Any:
-        """Return the last known gas usage day."""
+    async def _async_get_last_known_day(self, ean: str, contract_type: str) -> Any:
+        """Return the last known usage day for an EAN and contract type."""
         return await self.async_request(
-            f"connections/{ean}/gas/usage/last_known_day"
+            f"connections/{ean}/{contract_type}/usage/last_known_day"
         )
