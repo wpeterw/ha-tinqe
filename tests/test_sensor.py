@@ -4,8 +4,6 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock
 
-from homeassistant.components.sensor import SensorDeviceClass
-from homeassistant.const import UnitOfEnergy, UnitOfVolume
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
@@ -14,6 +12,7 @@ from custom_components.tinqe.coordinator import TinqeDataUpdateCoordinator
 from custom_components.tinqe.sensor import (
     TinqeElectricityPriceSensor,
     TinqeUsageSensor,
+    USAGE_SENSOR_DESCRIPTIONS,
 )
 
 
@@ -32,12 +31,7 @@ async def test_electricity_sensor_value_and_attributes(hass: HomeAssistant) -> N
     }
     sensor = TinqeUsageSensor(
         coordinator,
-        key="electricity_consumption",
-        name="Electricity consumption",
-        device_class=SensorDeviceClass.ENERGY,
-        native_unit=UnitOfEnergy.KILO_WATT_HOUR,
-        field="usage_lv",
-        contract_type="electricity",
+        USAGE_SENSOR_DESCRIPTIONS[0],
     )
     sensor.hass = hass
 
@@ -60,12 +54,7 @@ async def test_gas_sensor_value(hass: HomeAssistant) -> None:
     coordinator.data = {"gas": {"usage": 1.75}}
     sensor = TinqeUsageSensor(
         coordinator,
-        key="gas_consumption",
-        name="Gas consumption",
-        device_class=SensorDeviceClass.GAS,
-        native_unit=UnitOfVolume.CUBIC_METERS,
-        field="usage",
-        contract_type="gas",
+        USAGE_SENSOR_DESCRIPTIONS[2],
     )
 
     assert sensor.native_value == 1.75
@@ -77,12 +66,7 @@ async def test_sensor_returns_none_for_invalid_values(hass: HomeAssistant) -> No
     coordinator.data = {"gas": {"usage": "not-a-number"}}
     sensor = TinqeUsageSensor(
         coordinator,
-        key="gas_consumption",
-        name="Gas consumption",
-        device_class=SensorDeviceClass.GAS,
-        native_unit=UnitOfVolume.CUBIC_METERS,
-        field="usage",
-        contract_type="gas",
+        USAGE_SENSOR_DESCRIPTIONS[2],
     )
 
     assert sensor.native_value is None
