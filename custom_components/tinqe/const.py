@@ -1,4 +1,5 @@
 """Constants for the Tinqe integration."""
+
 from typing import Final
 
 DOMAIN: Final = "tinqe"
@@ -13,6 +14,6 @@ CLIENT_SECRET: Final = (
     "32e128382c33981131b7038509857e924f6e707b27e8b9744fca4d04560aeb75"
     "ee77e03bae6e58e4239467a28fb4a901d9f1f663d288e2a5748148d504660ea6"
 )
-USER_AGENT: Final = "nl.enviem.tinqe/1.0.13.34"
+USER_AGENT: Final = "nl.enviem.tinqe/1.0.13.34 (Home Assistant; ha-tinqe)"
 
 PLATFORMS: Final = ["sensor"]

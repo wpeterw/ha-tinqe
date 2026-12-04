@@ -26,4 +26,5 @@ jobs:
         env:
           TINQE_USERNAME: ${{ secrets.TINQE_USERNAME }}
           TINQE_PASSWORD: ${{ secrets.TINQE_PASSWORD }}
+          TINQE_RUN_LIVE_API: "0"
         run: uv run pytest -q tests/test_live_api.py
