@@ -103,3 +103,41 @@ async def test_user_flow_aborts_duplicate(
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
+
+
+async def test_reauth_updates_password(
+    hass: HomeAssistant, mock_login: AsyncMock
+) -> None:
+    """Reauthentication validates and stores the updated password."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="person@example.com",
+        unique_id="person@example.com",
+        data={CONF_USERNAME: "person@example.com", CONF_PASSWORD: "old-secret"},
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={
+            "source": config_entries.SOURCE_REAUTH,
+            "entry_id": entry.entry_id,
+        },
+        data=entry.data,
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reauth_confirm"
+    mock_login.reset_mock()
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_PASSWORD: "new-secret"},
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert entry.data[CONF_PASSWORD] == "new-secret"
+    assert mock_login.await_args_list[-1].args == (
+        "person@example.com",
+        "new-secret",
+    )

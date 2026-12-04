@@ -55,3 +55,48 @@ class TinqeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             ),
             errors=errors,
         )
+
+    async def async_step_reauth(
+        self, entry_data: dict[str, Any]
+    ) -> config_entries.ConfigFlowResult:
+        """Handle reauthentication for an existing entry."""
+        self._reauth_entry = self.hass.config_entries.async_get_entry(
+            self.context["entry_id"]
+        )
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Confirm updated credentials for an existing entry."""
+        errors: dict[str, str] = {}
+        entry = self._reauth_entry
+        if entry is None:
+            return self.async_abort(reason="unknown")
+
+        if user_input is not None:
+            session: ClientSession = async_get_clientsession(self.hass)
+            api = TinqeApi(session)
+            try:
+                await api.async_login(
+                    entry.data[CONF_USERNAME],
+                    user_input[CONF_PASSWORD],
+                )
+            except TinqeAuthError:
+                errors["base"] = "invalid_auth"
+            except TinqeApiError:
+                errors["base"] = "cannot_connect"
+            else:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data_updates={CONF_PASSWORD: user_input[CONF_PASSWORD]},
+                )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=cast(
+                Any,
+                vol.Schema({vol.Required(CONF_PASSWORD): str}),
+            ),
+            errors=errors,
+        )

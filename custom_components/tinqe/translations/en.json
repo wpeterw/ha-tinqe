@@ -8,6 +8,13 @@
           "username": "Username",
           "password": "Password"
         }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate with Tinqe",
+        "description": "Enter your Tinqe password again.",
+        "data": {
+          "password": "Password"
+        }
       }
     },
     "error": {
