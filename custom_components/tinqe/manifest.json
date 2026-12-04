@@ -1,0 +1,11 @@
+{
+  "domain": "tinqe",
+  "name": "Tinqe",
+  "codeowners": ["@wpeterw"],
+  "config_flow": true,
+  "documentation": "https://github.com/wpeterw/ha-tinqe",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/wpeterw/ha-tinqe/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
